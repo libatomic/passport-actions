@@ -22,6 +22,16 @@ description: |
   already gone from Spotify counts as deleted, and a republish of one is
   published again as a new episode.
 
+  MEDIA: the editor takes the audio or video file from either of two places.
+  A file from Passport's media library is fetched by Spotify from its URL.
+  A file from your computer (dropped onto the form, or chosen) uploads
+  straight from the browser to Spotify and is not stored in Passport, which
+  suits very large video files. Uploading creates the episode on Spotify as
+  a hidden draft (dated far in the future) and opens an upload session for
+  it; publishing then sets the real date, summary and entitlements. Your
+  Spotify organization must be enabled for direct upload. When a
+  distribution has a library file, that file is the one published.
+
   STATUS: Spotify processes the media after the publish returns. A while
   after each publish ("Check status after", 10 minutes by default) the
   workflow runs the Spotify Episode Status workflow for the distribution, so
@@ -98,6 +108,13 @@ definition:
         # Only the Spotify application's audiences may be selected — those are
         # the entitlements Spotify Open Access can resolve for this instance.
         application: spotify
+        # Spotify hosts the media: the editor uploads the chosen file straight
+        # to Spotify instead of storing it as a Passport asset first. The
+        # named workflow (spotify/episode-upload, installed with the package)
+        # opens the upload session; the engine doesn't read this hint.
+        ui:
+          upload:
+            workflow: spotify-episode-upload
 
   inputs:
     spotify_client_id:
@@ -153,6 +170,22 @@ definition:
       with:
         id: ${{ steps.load.outputs.distribution.context?.spotify_episode_id ?? "" }}
 
+    # What the editor's direct upload (the Spotify Episode Upload workflow)
+    # has recorded for this distribution, if anything:
+    # {id, filename, content_type, size, status: pending|uploaded}.
+    #
+    # The editor offers two sources for the media: a file from Passport's
+    # library (asset_id, which Spotify fetches by URL) or a file uploaded
+    # from the browser straight to Spotify. When the distribution has a
+    # Passport file, that is the one to publish, so an earlier upload is
+    # ignored (status "").
+    - id: uploaded
+      action: set-output
+      with:
+        status: >-
+          ${{ (steps.load.outputs.distribution.asset_id ?? "") != "" ? ""
+          : (steps.load.outputs.distribution.context?.channel_upload?.status ?? "") }}
+
     # DELETE: the admin's Delete button runs this workflow synchronously with
     # trigger.action = "delete" BEFORE removing the distribution. Delete the
     # episode from Spotify; a failure here fails the run and the platform
@@ -185,12 +218,22 @@ definition:
     # Nothing to publish without a media file: say so, instead of failing in
     # asset.get with an error about a missing id.
     - id: no-media
-      if: ${{ (steps.load.outputs.distribution.asset_id ?? "") == "" }}
+      if: ${{ steps.uploaded.outputs.status == "" && (steps.load.outputs.distribution.asset_id ?? "") == "" }}
       action: workflow.fail
       with:
         reason: >-
           Choose an audio or video file for this distribution before
           publishing it to Spotify.
+
+    # A file was chosen but the editor never reported the upload finished
+    # (the tab was closed, or the upload failed).
+    - id: upload-unfinished
+      if: ${{ steps.uploaded.outputs.status == "pending" }}
+      action: workflow.fail
+      with:
+        reason: >-
+          The media file for this distribution has not finished uploading to
+          Spotify. Upload it again, then publish.
 
     # Render the selected template into the episode summary/show notes. Spotify
     # accepts plain text or HTML here.
@@ -202,7 +245,11 @@ definition:
     # Resolve the enclosure asset to a public URL Spotify can fetch. A private
     # asset is signed with the Spotify application's feed token — the same
     # token that signs enclosures in that application's podcast feed.
+    #
+    # Skipped when the file was uploaded straight to Spotify: there is no
+    # asset, and the update below leaves the episode's media alone.
     - id: media
+      if: ${{ steps.uploaded.outputs.status != "uploaded" }}
       action: asset.get
       with:
         asset_id: ${{ steps.load.outputs.distribution.asset_id }}
@@ -215,13 +262,13 @@ definition:
     # unusual audio/video one, is left for Spotify to judge.
     - id: unsupported-media
       if: >-
-        ${{ let mime = lower(steps.media.outputs.asset.mime_type ?? "");
+        ${{ let mime = lower(steps.media?.outputs?.asset?.mime_type ?? "");
         mime != "" && !hasPrefix(mime, "audio/") && !hasPrefix(mime, "video/") }}
       action: workflow.fail
       with:
         reason: >-
           Spotify needs an audio or video file (MP3, M4A, MP4 or MOV). The file
-          on this distribution is ${{ steps.media.outputs.asset.mime_type }}.
+          on this distribution is ${{ steps.media?.outputs?.asset?.mime_type }}.
 
     # Setup: the instance's Spotify integration application, if it has one
     # (Applications → Spotify). Its audiences are the ones this channel offers
@@ -285,7 +332,9 @@ definition:
         episode_id: ${{ steps.existing.outputs.id }}
         title: ${{ steps.load.outputs.distribution.title }}
         pubdate: ${{ steps.load.outputs.distribution.published_at }}
-        media_file_url: ${{ steps.media.outputs.asset.link }}
+        # Empty after a direct upload: the recipe then leaves media out of
+        # the update, and Spotify keeps the uploaded file.
+        media_file_url: ${{ steps.media?.outputs?.asset?.link ?? "" }}
         summary: ${{ steps.render.outputs.body }}
         entitlements: ${{ steps.entitlements.outputs.entitlements }}
         clear_entitlements: true
@@ -304,6 +353,16 @@ definition:
     - id: publish
       if: ${{ steps.target.outputs.create }}
       then:
+        # The episode is gone and so is the file that was uploaded to it;
+        # there is no Passport copy to publish again from.
+        - id: upload-gone
+          if: ${{ steps.uploaded.outputs.status == "uploaded" }}
+          action: workflow.fail
+          with:
+            reason: >-
+              This episode no longer exists on Spotify, and its media file
+              went with it. Upload the file again, then publish.
+
         - id: gone
           if: ${{ steps.existing.outputs.id != "" }}
           action: log
