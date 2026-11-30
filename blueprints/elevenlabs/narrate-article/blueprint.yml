@@ -38,6 +38,14 @@ description: |
   continuous), and the pieces' audio joined into the one MP3. The
   published MP3 is only replaced once every piece has been read.
 
+  OWN AUDIO: a narration distribution can use an audio file from the asset
+  library instead (the editor's "Use an audio file", which also uploads a
+  new one). Publishing then makes that file the narration as it is, and
+  ElevenLabs isn't called. The file is the editor's: it keeps its own
+  public/private setting, and neither a republish nor deleting the
+  distribution deletes it. Switching back to the voice generates the audio
+  on the next Publish Now.
+
   PREVIEW: the admin's narration editor runs this workflow as a preview
   (trigger.action "preview"): it returns the text that would be read, or
   reads a short sample in the voice, and changes nothing. After the article is
@@ -209,6 +217,21 @@ definition:
             help: >-
               The voice that reads this narration. Changing it regenerates
               the audio on the next Publish Now.
+          # "Use an audio file": the editor can pick (or upload) an audio
+          # asset instead of having the text read. The pick is saved in the
+          # distribution's context as `audio_asset_id` (the own-file steps).
+          media:
+            key: audio_asset_id
+            type: audio
+            title: Audio
+            generate_label: Read with a voice
+            file_label: Use an audio file
+            help: >-
+              Read the text with an ElevenLabs voice, or use your own audio
+              file: one from the asset library, or a new upload. Your file
+              is published as it is and ElevenLabs isn't called. It keeps
+              its own public or private setting, and deleting the
+              distribution doesn't delete it.
           # Tags editors can type into the body to direct the delivery, by
           # model (the model_id input); "default" covers the other models.
           # The tags step turns them into what each model understands.
@@ -405,6 +428,15 @@ definition:
       outputs:
         asset_id: ${{ steps.load.outputs.distribution.context?.asset_id ?? "" }}
         text_hash: ${{ steps.load.outputs.distribution.context?.text_hash ?? "" }}
+        # The editor's own audio file, when the distribution uses one
+        # instead of the voice (the ui media hint saves the pick here).
+        own_asset: ${{ trim(toString(steps.load.outputs.distribution.context?.audio_asset_id ?? "")) }}
+        # The MP3 this workflow generated, which is its to replace and
+        # delete. Empty while the narration is the editor's own file
+        # (context.source "asset"): that file is never deleted here.
+        generated_id: >-
+          ${{ toString(steps.load.outputs.distribution.context?.source ?? "") == "asset" ? ""
+          : toString(steps.load.outputs.distribution.context?.asset_id ?? "") }}
 
     # The voice: the distribution's pick (context.voice, or the editor's
     # unsaved pick for a preview) when it is still one of the voices,
@@ -418,22 +450,78 @@ definition:
           picked != "" && (picked == inputs.voice_id || picked in map(inputs.voices ?? [], toString(.voice_id)))
           ? picked : inputs.voice_id }}
 
-    # DELETE: runs before the distribution row is removed. The MP3 belongs
-    # to this distribution alone, so it goes too. continue-on-error: an
-    # asset someone already deleted by hand mustn't block the delete.
+    # DELETE: runs before the distribution row is removed. A generated MP3
+    # belongs to this distribution alone, so it goes too; the editor's own
+    # file stays in the library. continue-on-error: an asset someone already
+    # deleted by hand mustn't block the delete.
     - id: teardown
       if: ${{ trigger.action == "delete" }}
       then:
         - id: remove
-          if: ${{ outputs.asset_id != "" }}
+          if: ${{ outputs.generated_id != "" }}
           action: asset.delete
           continue-on-error: true
           with:
-            asset_id: ${{ outputs.asset_id }}
+            asset_id: ${{ outputs.generated_id }}
         - id: deleted
           action: workflow.exit
           with:
             reason: "narration ${{ outputs.asset_id }} removed"
+
+    # OWN AUDIO: the distribution uses the editor's own file. Nothing is
+    # rendered or read and ElevenLabs isn't called: the file becomes the
+    # narration (context.asset_id) as it is. A publish fails when the file
+    # is gone or isn't audio.
+    - id: own-file
+      if: ${{ steps.mode.outputs.mode == "run" && outputs.own_asset != "" }}
+      then:
+        - id: own
+          action: asset.get
+          continue-on-error: true
+          with:
+            asset_id: ${{ outputs.own_asset }}
+        - id: own-missing
+          if: ${{ steps.own?.outputs?.asset == nil }}
+          action: workflow.fail
+          with:
+            reason: "The audio file chosen for this narration is no longer in the asset library. Choose another file, or read the text with a voice."
+        - id: own-not-audio
+          if: ${{ !hasPrefix(toString(steps.own.outputs.asset.mime_type ?? ""), "audio/") }}
+          action: workflow.fail
+          with:
+            reason: >-
+              ${{ "The file chosen for this narration isn't audio (" + toString(steps.own.outputs.asset.mime_type ?? "unknown type")
+              + "). Choose an audio file such as an MP3." }}
+        # The MP3 generated before the switch to a file is this workflow's
+        # own: delete it (unless it is the very file the editor picked).
+        - id: own-replaces
+          if: ${{ outputs.generated_id != "" && outputs.generated_id != outputs.own_asset }}
+          action: asset.delete
+          continue-on-error: true
+          with:
+            asset_id: ${{ outputs.generated_id }}
+        # source "asset" marks the file as the editor's, and the cleared
+        # text_hash makes a later switch back to the voice generate again.
+        - id: own-record
+          action: distribution.update
+          with:
+            distribution_id: ${{ trigger.distribution_id }}
+            context: >-
+              ${{ merge({"asset_id": outputs.own_asset,
+              "source": "asset",
+              "text_hash": "",
+              "characters": 0,
+              "characters_billed": 0,
+              "requests": 0,
+              "voice_id": "",
+              "model_id": "",
+              "channel_error": "",
+              "generated_at": now()},
+              steps.load.outputs.distribution.context) }}
+        - id: own-done
+          action: workflow.exit
+          with:
+            reason: "narration uses audio file ${{ outputs.own_asset }}"
 
     # PUBLISH / REPUBLISH / PREVIEW.
     #
@@ -847,15 +935,17 @@ definition:
         metadata: ${{ steps.plan.outputs.metadata }}
 
     # A narration published under another name (one from before names came
-    # from the title) leaves its old MP3 behind: delete it.
+    # from the title) leaves its old MP3 behind: delete it. Only an MP3 this
+    # workflow generated: after a switch back from the editor's own file,
+    # that file is left alone.
     - id: replaced
       if: >-
-        ${{ steps.mode.outputs.mode == "run" && outputs.asset_id != ""
-        && toString(outputs.asset_id) != toString(steps.join.outputs.asset_id) }}
+        ${{ steps.mode.outputs.mode == "run" && outputs.generated_id != ""
+        && toString(outputs.generated_id) != toString(steps.join.outputs.asset_id) }}
       action: asset.delete
       continue-on-error: true
       with:
-        asset_id: ${{ outputs.asset_id }}
+        asset_id: ${{ outputs.generated_id }}
 
     # 9. Record what was published, for the next republish and for delete.
     #    Context-only, so it is allowed while the distribution is publishing.
@@ -869,6 +959,7 @@ definition:
         distribution_id: ${{ trigger.distribution_id }}
         context: >-
           ${{ merge({"asset_id": steps.join.outputs.asset_id,
+          "source": "generated",
           "text_hash": steps.measure.outputs.hash,
           "characters": steps.measure.outputs.characters,
           "characters_billed": vars.narration_billed ?? 0,
