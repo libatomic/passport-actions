@@ -10,14 +10,21 @@ settings are filled in:
 
 | In a template | What it puts there |
 |---|---|
-| `{{ bitly.shortenURL .article.url }}` | A short link for the address, such as `https://bit.ly/3xYzAbC` |
-| `<img src="{{ bitly.qrCode .article.url }}" alt="QR code">` | A QR code that opens the address, as a PNG image |
+| `{{ bitly.shortenURL .article.uri }}` | A short link for the address, such as `https://bit.ly/3xYzAbC` |
+| `{{ bitly.qrCode .article.uri }}` | The QR code itself: an image that opens the address when scanned |
 
-`bitly.qrCode` takes a second, optional argument: what the QR code is called
-in Bitly (`{{ bitly.qrCode .article.url "Front page" }}`).
+`bitly.qrCode` takes two more arguments, both optional: the image's size in
+pixels (200 unless given) and what the QR code is called in Bitly:
+`{{ bitly.qrCode .article.uri 300 "Front page" }}`.
 
-There are no automations to add and no channels. **Test connection** checks
-the access token.
+And one extension, on an article's Extensions menu:
+
+| Extension | What it does |
+|---|---|
+| **Create QR Code** | Makes a QR code for the article and saves its image under Assets, with an address of its own. Run again, it replaces the image and keeps the address |
+
+There is nothing to add and there are no channels. **Test connection**
+checks the access token.
 
 ## What the publisher needs from Bitly
 
@@ -33,14 +40,17 @@ code in the account.
 
 ## Things to know
 
-- **A QR code is a data URI image.** Bitly returns a QR code's picture as
-  data and does not host it. It shows in a web page and in most feed readers.
-  Many email programs, Gmail among them, do not show data URI images. For
-  email, a short link is the dependable choice.
+- **`bitly.qrCode` writes the whole image.** The template needs no `img`
+  tag of its own. Bitly returns a QR code's picture as data and does not
+  host it, so the picture travels inside the page. It shows in a web page
+  and in most feed readers. Many email programs, Gmail among them, do not
+  show such images.
+- **For email, use the extension.** Create QR Code saves the image as an
+  asset with its own address, which email programs do show. Put that asset
+  in the template as any other image.
 - **When Bitly cannot be reached** `bitly.shortenURL` puts the long address
   where the short one would be, and `bitly.qrCode` puts nothing. Neither
-  stops a send. Wrap the image so nothing is shown without one:
-  `{{ with bitly.qrCode .article.url }}<img src="{{ . }}" alt="QR code">{{ end }}`.
+  stops a send.
 - **Use the same address for everyone.** An address that differs by member
   makes one link per member and is limited to 1,000 new links an hour for a
   send; members past that get the long address.
@@ -50,7 +60,9 @@ code in the account.
 | File | What it does |
 |---|---|
 | `actions/shorten.yaml` | `POST /v4/shorten`. The function `shortenURL` |
-| `actions/qr.yaml` | `POST /v4/qr-codes`, then `GET /v4/qr-codes/{id}/image` as PNG. The function `qrCode` |
+| `actions/qr.create.yaml` | `POST /v4/qr-codes`, in the group of the settings or the account's default |
+| `actions/qr.yaml` | `qr.create`, then `GET /v4/qr-codes/{id}/image` as PNG. The function `qrCode` |
+| `automations/qr-code.yaml` | The Create QR Code extension: `qr.create`, then the image saved as `qr-code-<article id>.png` |
 | `actions/user.get.yaml` | `GET /v4/user`, for the connection test |
 | `actions/groups.get.yaml` | `GET /v4/groups`, the choices of the Group setting |
 | `actions/domains.get.yaml` | `GET /v4/bsds`, the choices of the Short domain setting |

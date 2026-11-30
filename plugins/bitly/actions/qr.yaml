@@ -1,14 +1,17 @@
 name: qr
 version: 1.0.0
 title: Make a QR code
-description: Makes a Bitly QR code that opens an address and returns its image, ready for an img tag.
+description: Makes a Bitly QR code that opens an address and returns it as an image to put in a page.
 help: |
-  Bitly gives a QR code's image as data, not as an address. The image this
-  returns is a data URI. It shows in a web page and in most feed readers.
-  Many email programs, Gmail among them, do not show data URI images.
+  What this returns is the whole image, an `img` element, so a template
+  writes only the call. Bitly gives a QR code's picture as data, not as an
+  address, so the picture is inside the element as a data URI. It shows in a
+  web page and in most feed readers. Many email programs, Gmail among them,
+  do not show such images; for email, save the QR code as an asset with the
+  Create QR Code extension.
 function:
   name: qrCode
-  args: [url, title]
+  args: [url, size, title]
   # Every call that is not already kept makes a new QR code in the account.
   cache: 720h
   fallback: ""
@@ -21,6 +24,13 @@ inputs:
       title: Address
       description: Where the QR code leads, with https://.
       format: uri
+    size:
+      type: integer
+      title: Size
+      description: The image's width and height on the page, in pixels.
+      default: 200
+      minimum: 50
+      maximum: 1000
     title:
       type: string
       title: Title
@@ -30,41 +40,21 @@ inputs:
 outputs:
   type: string
   title: Image
-  description: The QR code as a PNG data URI.
-returns: "${{ 'data:image/png;base64,' + steps.image.outputs.body }}"
+  description: An img element that holds the QR code as a PNG.
+returns: "${{ '<img src=\"data:image/png;base64,' + steps.image.outputs.body + '\" alt=\"QR code\" width=\"' + string(inputs.size) + '\" height=\"' + string(inputs.size) + '\">' }}"
 steps:
-  - id: user
-    name: Find the account's default group
-    description: A QR code is made in a group. Asked only when the settings name none.
-    if: "${{ settings.group_guid == nil || settings.group_guid == '' }}"
-    action: http.get
-    with:
-      url: https://api-ssl.bitly.com/v4/user
-      headers:
-        Authorization: "Bearer ${{ secrets.access_token }}"
-        Accept: application/json
-      expect_status: [200]
-
   - id: create
     name: Make the QR code
-    action: http.post
+    action: bitly/qr.create
     with:
-      url: https://api-ssl.bitly.com/v4/qr-codes
-      headers:
-        Authorization: "Bearer ${{ secrets.access_token }}"
-        Accept: application/json
-      body:
-        title: "${{ inputs.title }}"
-        group_guid: "${{ settings.group_guid != nil && settings.group_guid != '' ? settings.group_guid : steps.user.outputs.body.default_group_guid }}"
-        destination:
-          long_url: "${{ inputs.url }}"
-      expect_status: [200, 201]
+      url: "${{ inputs.url }}"
+      title: "${{ inputs.title }}"
 
   - id: image
     name: Read its image
     action: http.get
     with:
-      url: "https://api-ssl.bitly.com/v4/qr-codes/${{ urlEncode(steps.create.outputs.body.qrcode_id) }}/image"
+      url: "https://api-ssl.bitly.com/v4/qr-codes/${{ urlEncode(steps.create.outputs.qrcode_id) }}/image"
       headers:
         Authorization: "Bearer ${{ secrets.access_token }}"
         Accept: image/png

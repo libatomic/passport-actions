@@ -1,0 +1,74 @@
+version: 1.0.0
+name: Create QR code
+description: >-
+  Makes a Bitly QR code that opens the article and saves its image with the
+  site's assets, where an email or a page can show it.
+help: |
+  **Run it from an article.** On an article's page, choose **Create QR Code**
+  from the Extensions menu and run it. The result is a PNG under Assets,
+  with a link any template or page can use.
+
+  **Why not the template function?** `bitly.qrCode` puts the image straight
+  into a template as data, which many email programs do not show. This saves
+  the image as a file with its own address, which they do.
+
+  **Running it again** for the same article replaces the image and keeps its
+  address. Each run makes a new QR code in your Bitly account, which counts
+  against your plan.
+icon: https://cdn.jsdelivr.net/npm/@mdi/svg@7.4.47/svg/qrcode.svg
+
+extension:
+  on: article
+  label: Create QR Code
+
+inputs:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+      title: Address
+      description: Where the QR code leads. The article's address unless you change it.
+      format: uri
+      default: "${{ article.uri }}"
+    title:
+      type: string
+      title: Title
+      description: What the QR code is called in Bitly.
+      default: "${{ article.title }}"
+      maxLength: 200
+
+outputs:
+  type: object
+  required: [asset_id]
+  properties:
+    asset_id: { type: string, format: passport.asset, title: QR code }
+
+run:
+  steps:
+    - id: create
+      name: Make the QR code in Bitly
+      action: bitly/qr.create
+      with:
+        url: "${{ inputs.url }}"
+        title: "${{ inputs.title }}"
+
+    - id: image
+      name: Save its image as an asset
+      description: The file is named for the article, so a later run replaces it and its address stays the same.
+      action: http.get
+      with:
+        url: "https://api-ssl.bitly.com/v4/qr-codes/${{ urlEncode(steps.create.outputs.qrcode_id) }}/image"
+        headers:
+          Authorization: "Bearer ${{ secrets.access_token }}"
+          Accept: image/png
+        expect_status: [200]
+        response_asset:
+          filename: "qr-code-${{ article.id }}.png"
+          mime_type: image/png
+          description: "QR code for ${{ article.title }}"
+          public: true
+          overwrite: true
+          max_size: 1048576
+  returns:
+    asset_id: "${{ steps.image.outputs.asset_id }}"

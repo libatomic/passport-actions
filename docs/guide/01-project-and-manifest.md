@@ -98,7 +98,7 @@ test: ping
 | `allowed_hosts` | when it calls out | The hosts `http.*` may reach: a host name, or `*.example.com` (every subdomain, but not `example.com` itself). No IP addresses. Nothing else is reachable, whatever the site's own allowlist says. A host a listed one redirects to must be listed too ([below](#where-http-may-connect)) |
 | `settings` | no | The plugin's shared settings, a [form schema](02-field-schema.md) |
 | `test` | no | Key of an automation with a manual trigger and no inputs that proves the settings work. The admin runs it for "Test connection" |
-| `namespace` | when it has functions | What a template calls the plugin's functions under, as in `{{ bitly.shortenURL .article.url }}` ([4.6](04-actions.md#46-template-functions)). A lower-case letter, then letters and digits (`bitly`, `campaignMonitor`), up to 32. Not the name of a function templates already have. One plugin's on a site: a second plugin with the same namespace is not installed |
+| `namespace` | when it has functions | What a template calls the plugin's functions under, as in `{{ bitly.shortenURL .article.uri }}` ([4.6](04-actions.md#46-template-functions)). A lower-case letter, then letters and digits (`bitly`, `campaignMonitor`), up to 32. Not the name of a function templates already have. One plugin's on a site: a second plugin with the same namespace is not installed |
 
 Never write these; the registry assigns them at release and a hand-written
 value is rejected: `uuid`, `version`.

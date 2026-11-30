@@ -1,0 +1,25 @@
+# Test cases for actions/qr.create.yaml. Dry runs: the calls to Bitly are
+# sampled. Never put a real access token here.
+cases:
+  - name: The account's default group is used when the settings name none
+    settings: { domain: bit.ly }
+    secrets: { access_token: test }
+    inputs: { url: "https://example.com/news/a-long-story" }
+    samples:
+      actions:
+        http.get: { status: 200, body: { login: example, default_group_guid: Ba1bc23dE4F } }
+        http.post: { status: 201, body: { qrcode_id: Qa1bc23dE4F, group_guid: Ba1bc23dE4F, title: Passport QR code } }
+    expect:
+      status: success
+      outputs: { qrcode_id: Qa1bc23dE4F }
+
+  - name: The group in the settings is used without asking for the account
+    settings: { domain: bit.ly, group_guid: Bz9yx87wV6U }
+    secrets: { access_token: test }
+    inputs: { url: "https://example.com/news/a-long-story", title: Front page }
+    samples:
+      actions:
+        http.post: { status: 201, body: { qrcode_id: Qa1bc23dE4F, group_guid: Bz9yx87wV6U, title: Front page } }
+    expect:
+      status: success
+      outputs: { qrcode_id: Qa1bc23dE4F }

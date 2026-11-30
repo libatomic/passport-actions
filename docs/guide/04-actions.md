@@ -235,7 +235,7 @@ An action with a `function:` block can be called from a Passport template.
 A publisher writes the plugin's namespace, a dot, and the function's name:
 
 ```
-Read it here: {{ bitly.shortenURL .article.url }}
+Read it here: {{ bitly.shortenURL .article.uri }}
 ```
 
 It is not triggered and is not a run. Passport works it out while it renders
@@ -282,7 +282,7 @@ tested as any action is ([10](10-testing-review-release.md)).
 
 **What a template gets.** When `returns` is a single expression, its value.
 When `returns` is a map, the map, read with a field:
-`{{ (bitly.qrCode .article.url).image }}`.
+`{{ (bitly.qrCode .article.uri).image }}`.
 
 **What a template gives.** Arguments in the order of `args`, held to
 `inputs` every time: a wrong type or a missing required argument fails the
@@ -320,5 +320,5 @@ that site's plugins are looked in. A plugin that is switched off or missing
 its settings counts as a failed call. Saving a template that names a
 function no installed plugin has is refused.
 
-**Also written as** `{{ plugin "bitly" "shortenURL" .article.url }}`, which
+**Also written as** `{{ plugin "bitly" "shortenURL" .article.uri }}`, which
 is the same call.
