@@ -47,6 +47,7 @@ one. A step calls the action directly:
 |---|---|---|
 | `bitly/link.create` | Makes a short link for `url` | `link`, `id` |
 | `bitly/qr.create` | Makes a QR code for `url`, with an optional `title` | `qrcode_id` |
+| `bitly/qr.image` | Makes a QR code and reads its picture | `qrcode_id`, `image` (base64 PNG), `data_uri` |
 
 ```yaml
 - id: short
@@ -82,7 +83,8 @@ Another plugin names Bitly under `requires` to use them (guide 1.6).
 | `actions/link.create.yaml` | `POST /v4/shorten`. Returns the short link and its Bitly id |
 | `actions/shorten.yaml` | `link.create`. The function `shortenURL` |
 | `actions/qr.create.yaml` | `POST /v4/qr-codes`, in the group of the settings or the account's default |
-| `actions/qr.yaml` | `qr.create`, then `GET /v4/qr-codes/{id}/image` as PNG. The function `qrCode` |
+| `actions/qr.image.yaml` | `qr.create`, then `GET /v4/qr-codes/{id}/image` as PNG. Returns the picture |
+| `actions/qr.yaml` | `qr.image`. The function `qrCode`, which wraps the picture in an `img` element |
 | `automations/qr-code.yaml` | The Create QR Code extension: `qr.create`, then the image saved as `qr-code-<article id>.png` |
 | `actions/user.get.yaml` | `GET /v4/user`, for the connection test |
 | `actions/groups.get.yaml` | `GET /v4/groups`, the choices of the Group setting |

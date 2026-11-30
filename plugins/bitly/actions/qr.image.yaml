@@ -1,0 +1,54 @@
+name: qr.image
+version: 1.0.0
+title: Create a QR code image
+description: Makes a Bitly QR code that opens an address and returns its picture as a PNG.
+help: |
+  Bitly gives a QR code's picture as data, not as an address. This returns
+  the PNG as base64 text and as a data URI. To keep the picture as a file
+  with an address of its own, save it as an asset: the Create QR Code
+  extension does that.
+inputs:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+      title: Address
+      description: Where the QR code leads, with https://.
+      format: uri
+    title:
+      type: string
+      title: Title
+      description: What the QR code is called in Bitly.
+      default: Passport QR code
+      maxLength: 200
+outputs:
+  type: object
+  required: [qrcode_id, image, data_uri]
+  properties:
+    qrcode_id: { type: string, title: QR code id }
+    image: { type: string, title: Image, description: The PNG, as base64 text., format: byte }
+    data_uri: { type: string, title: Data URI, description: "The PNG as a data URI, ready for an img element's src." }
+returns:
+  qrcode_id: "${{ steps.create.outputs.qrcode_id }}"
+  image: "${{ steps.image.outputs.body }}"
+  data_uri: "${{ 'data:image/png;base64,' + steps.image.outputs.body }}"
+steps:
+  - id: create
+    name: Make the QR code
+    action: bitly/qr.create
+    with:
+      url: "${{ inputs.url }}"
+      title: "${{ inputs.title }}"
+
+  - id: image
+    name: Read its image
+    action: http.get
+    with:
+      url: "https://api-ssl.bitly.com/v4/qr-codes/${{ urlEncode(steps.create.outputs.qrcode_id) }}/image"
+      headers:
+        Authorization: "Bearer ${{ secrets.access_token }}"
+        Accept: image/png
+      response_encoding: base64
+      max_response_size: 1048576
+      expect_status: [200]

@@ -1,7 +1,7 @@
 name: qr
 version: 1.0.0
 title: Make a QR code
-description: Makes a Bitly QR code that opens an address and returns it as an image to put in a page.
+description: Puts a Bitly QR code that opens an address into a template, as an image.
 help: |
   What this returns is the whole image, an `img` element, so a template
   writes only the call. Bitly gives a QR code's picture as data, not as an
@@ -41,23 +41,11 @@ outputs:
   type: string
   title: Image
   description: An img element that holds the QR code as a PNG.
-returns: "${{ '<img src=\"data:image/png;base64,' + steps.image.outputs.body + '\" alt=\"QR code\" width=\"' + string(inputs.size) + '\" height=\"' + string(inputs.size) + '\">' }}"
+returns: "${{ '<img src=\"' + steps.code.outputs.data_uri + '\" alt=\"QR code\" width=\"' + string(inputs.size) + '\" height=\"' + string(inputs.size) + '\">' }}"
 steps:
-  - id: create
-    name: Make the QR code
-    action: bitly/qr.create
+  - id: code
+    name: Make the QR code and read its picture
+    action: bitly/qr.image
     with:
       url: "${{ inputs.url }}"
       title: "${{ inputs.title }}"
-
-  - id: image
-    name: Read its image
-    action: http.get
-    with:
-      url: "https://api-ssl.bitly.com/v4/qr-codes/${{ urlEncode(steps.create.outputs.qrcode_id) }}/image"
-      headers:
-        Authorization: "Bearer ${{ secrets.access_token }}"
-        Accept: image/png
-      response_encoding: base64
-      max_response_size: 1048576
-      expect_status: [200]

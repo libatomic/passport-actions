@@ -1,6 +1,6 @@
 name: shorten
 version: 1.0.0
-title: Shorten a link
+title: Short link in a template
 description: Puts a Bitly short link for an address into a template.
 function:
   name: shortenURL
