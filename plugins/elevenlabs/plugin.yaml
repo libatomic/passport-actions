@@ -5,7 +5,7 @@ description: >-
   Reads articles aloud with an ElevenLabs voice. Adds Create Audio Narration
   to an article's Extensions menu: running it makes one narration that gives
   each member the MP3 read for their audience.
-icon: https://cdn.jsdelivr.net/npm/@mdi/svg@7.4.47/svg/account-voice.svg
+icon: assets/icon.svg
 category: audio
 visibility: public
 requires:

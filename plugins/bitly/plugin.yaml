@@ -4,7 +4,7 @@ name: Bitly
 description: >-
   Short links and QR codes from your Bitly account, written straight into your
   templates: a short link for an article, or a QR code that opens it.
-icon: https://cdn.jsdelivr.net/npm/@mdi/svg@7.4.47/svg/link-variant.svg
+icon: assets/icon.svg
 category: content
 docs_url: https://dev.bitly.com/api-reference
 visibility: public

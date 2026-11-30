@@ -5,7 +5,7 @@ description: >-
   Keep a Campaign Monitor list in step with your Passport members: verified
   members are added, subscription and newsletter preferences are kept as custom
   fields for segments, and unsubscribes are carried both ways.
-icon: https://cdn.jsdelivr.net/npm/@mdi/svg@7.4.47/svg/email-sync-outline.svg
+icon: assets/icon.svg
 category: email
 docs_url: https://www.campaignmonitor.com/api/v3-3/
 visibility: public
