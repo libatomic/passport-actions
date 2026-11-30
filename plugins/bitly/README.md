@@ -68,15 +68,13 @@ code in the account.
 | `actions/domains.get.yaml` | `GET /v4/bsds`, the choices of the Short domain setting |
 | `automations/ping.yaml` | The connection test |
 
-## Not verified against Bitly
+## Checked against Bitly
 
-Everything here has only been dry-run with sampled answers; no call has been
-made to Bitly. Check these with a real access token before release:
+On 2026-11-30 every action was run against Bitly with a real access token:
+the account, groups and domains were read, a short link was made, and a QR
+code was made and its PNG returned (512 by 512 pixels, about 16 KB).
 
-- `GET /v4/qr-codes/{id}/image` with `Accept: image/png` returns the PNG's
-  bytes. Bitly's tutorial documents that header for its static QR endpoint;
-  for this one it was read from a summary of the API description.
-- `POST /v4/qr-codes` accepts `destination.long_url` with a `group_guid` and
-  answers with `qrcode_id`.
-- The names in a group (`guid`, `name`) from `GET /v4/groups`.
-- Whether making the same QR code twice in an account is refused.
+Not yet run for real: the Create QR Code extension's last step, which saves
+the image as an asset and so needs a Passport site. Its Bitly calls are the
+same ones the function makes. Whether Bitly refuses the same QR code made
+twice in one account was not tried.
