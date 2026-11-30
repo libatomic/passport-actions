@@ -1,0 +1,22 @@
+# Test cases for automations/ping.yaml. Dry runs: the call to Bitly is
+# sampled. Never put a real access token here.
+cases:
+  - name: The access token is accepted
+    secrets: { access_token: test }
+    trigger: { type: manual }
+    inputs: {}
+    samples:
+      actions:
+        http.get: { status: 200, body: { login: example, name: Example News, default_group_guid: Ba1bc23dE4F } }
+    expect:
+      status: success
+      outputs: { account: example }
+
+  - name: A wrong access token fails the test
+    secrets: { access_token: test }
+    trigger: { type: manual }
+    inputs: {}
+    samples:
+      actions:
+        http.get: { status: 403, ok: false, body: { message: FORBIDDEN } }
+    expect: { status: failed }

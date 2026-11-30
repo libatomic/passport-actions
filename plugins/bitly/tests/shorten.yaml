@@ -1,0 +1,28 @@
+# Test cases for actions/shorten.yaml. Dry runs: the call to Bitly is
+# sampled. Never put a real access token here.
+cases:
+  - name: A long address gets its short link
+    settings: { domain: bit.ly }
+    secrets: { access_token: test }
+    inputs: { url: "https://example.com/news/a-long-story" }
+    samples:
+      actions:
+        http.post:
+          status: 200
+          body: { link: "https://bit.ly/3xYzAbC", id: bit.ly/3xYzAbC, long_url: "https://example.com/news/a-long-story" }
+    expect:
+      status: success
+      outputs: { result: "https://bit.ly/3xYzAbC" }
+
+  - name: A custom domain and a group are used when the settings name them
+    settings: { domain: go.example.com, group_guid: Ba1bc23dE4F }
+    secrets: { access_token: test }
+    inputs: { url: "https://example.com/news/a-long-story" }
+    samples:
+      actions:
+        http.post:
+          status: 201
+          body: { link: "https://go.example.com/3xYzAbC", id: go.example.com/3xYzAbC }
+    expect:
+      status: success
+      outputs: { result: "https://go.example.com/3xYzAbC" }

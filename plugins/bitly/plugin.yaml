@@ -1,0 +1,47 @@
+format: 2
+id: bitly
+name: Bitly
+description: >-
+  Short links and QR codes from your Bitly account, written straight into your
+  templates: a short link for an article, or a QR code that opens it.
+icon: https://cdn.jsdelivr.net/npm/@mdi/svg@7.4.47/svg/link-variant.svg
+category: content
+docs_url: https://dev.bitly.com/api-reference
+visibility: public
+namespace: bitly
+requires:
+  passport: "^2.3.0"
+allowed_hosts:
+  - api-ssl.bitly.com
+settings:
+  type: object
+  required: [access_token]
+  properties:
+    access_token:
+      type: string
+      title: Access token
+      description: In Bitly, under Settings, API, generate an access token.
+      secret: true
+    domain:
+      type: string
+      title: Short domain
+      description: The domain short links are made on. bit.ly unless your account has a custom domain.
+      default: bit.ly
+      ui:
+        options:
+          action: bitly/domains.get
+          items: "${{ outputs.domains }}"
+          value: "${{ item }}"
+          label: "${{ item }}"
+          default_label: bit.ly
+    group_guid:
+      type: string
+      title: Group
+      description: The Bitly group links and QR codes are made in. Your account's default group when left empty.
+      ui:
+        options:
+          action: bitly/groups.get
+          items: "${{ outputs.groups }}"
+          value: "${{ item.guid }}"
+          label: "${{ item.name }}"
+test: ping

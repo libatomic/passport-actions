@@ -1,0 +1,24 @@
+name: domains.get
+version: 1.0.0
+title: Get short domains
+description: Lists the domains the account can make short links on, bit.ly first.
+outputs:
+  type: object
+  required: [domains]
+  properties:
+    domains:
+      type: array
+      title: Domains
+      items: { type: string, title: Domain }
+returns:
+  domains: "${{ concat(['bit.ly'], filter(steps.domains.outputs.body.bsds ?? [], {# != 'bit.ly'})) }}"
+steps:
+  - id: domains
+    name: Ask Bitly for the account's custom domains
+    action: http.get
+    with:
+      url: https://api-ssl.bitly.com/v4/bsds
+      headers:
+        Authorization: "Bearer ${{ secrets.access_token }}"
+        Accept: application/json
+      expect_status: [200]

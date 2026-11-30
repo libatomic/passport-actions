@@ -1,0 +1,19 @@
+# Test cases for actions/groups.get.yaml. Dry runs: the call to Bitly is
+# sampled. Never put a real access token here.
+cases:
+  - name: Lists the groups
+    secrets: { access_token: test }
+    samples:
+      actions:
+        http.get:
+          status: 200
+          body:
+            groups:
+              - { guid: Ba1bc23dE4F, name: Example News, is_active: true }
+              - { guid: Bz9yx87wV6U, name: Marketing, is_active: true }
+    expect:
+      status: success
+      outputs:
+        groups:
+          - { guid: Ba1bc23dE4F, name: Example News }
+          - { guid: Bz9yx87wV6U, name: Marketing }

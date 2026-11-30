@@ -228,3 +228,97 @@ steps:
   usually success.
 - **Mark secret inputs** `secret: true`, so their values are masked in the
   run log.
+
+## 4.6 Template functions
+
+An action with a `function:` block can be called from a Passport template.
+A publisher writes the plugin's namespace, a dot, and the function's name:
+
+```
+Read it here: {{ bitly.shortenURL .article.url }}
+```
+
+It is not triggered and is not a run. Passport works it out while it renders
+the template, with the plugin's settings and secrets, and puts what the
+action returns where the call is.
+
+```yaml
+# plugin.yaml
+namespace: bitly
+
+# actions/shorten.yaml
+name: shorten
+version: 1.0.0
+title: Shorten a link
+description: Makes a short link for an address.
+function:
+  name: shortenURL
+  args: [url]
+  cache: 24h
+  fallback: "${{ inputs.url }}"
+inputs:
+  type: object
+  required: [url]
+  properties:
+    url: { type: string, title: Address, format: uri }
+outputs: { type: string, title: The short link }
+returns: "${{ steps.call.outputs.body.link }}"
+steps:
+  - id: call
+    name: Ask Bitly for a short link
+    action: http.post
+    with: { … }
+```
+
+| Key | Required | Meaning |
+|---|---|---|
+| `name` | yes | What a template calls it, after the namespace. A letter, then letters, digits and `_`. Its own in the plugin |
+| `args` | no | The action's inputs a template gives, in order. Every required input is listed. An input not listed keeps its default |
+| `cache` | no | How long a result is kept, from `1m` to `720h`. `24h` when left out |
+| `fallback` | no | What the call yields when it fails: an expression over `inputs` and `settings`, or a literal. Left out, a failed call fails the render |
+
+The action is still an ordinary action: steps call it as before, and it is
+tested as any action is ([10](10-testing-review-release.md)).
+
+**What a template gets.** When `returns` is a single expression, its value.
+When `returns` is a map, the map, read with a field:
+`{{ (bitly.qrCode .article.url).image }}`.
+
+**What a template gives.** Arguments in the order of `args`, held to
+`inputs` every time: a wrong type or a missing required argument fails the
+call, and the fallback is not used for it.
+
+**Only reads and calls out.** Every step is `control`, `read` or `external`,
+directly and in any action it calls. A function that writes is refused by
+the check. Rendering a template changes nothing in Passport.
+
+**Kept results.** A result is kept by the function, its arguments and the
+plugin's settings, for `cache`. An email that renders once for each member
+calls the vendor once when the arguments are the same for everyone. Give
+the function arguments that do not vary by member when you can.
+
+**Limits.** These keep a template from flooding a vendor:
+
+| Limit | Value |
+|---|---|
+| Time to answer | 5 seconds |
+| Calls one render may make that are not already kept | 25 |
+| Such calls a plugin may make in an hour, for one distribution | 1,000 |
+| How long a failure is kept before the vendor is asked again | 1 minute |
+
+Past a limit the call counts as failed: the fallback, or an error.
+
+**When a call fails.** With a `fallback` the template gets it and the render
+goes on. Without one the render fails and says which function and why; for
+an email that member's message is not sent. Give a fallback whenever a
+sensible one exists (the long address for a short link). Leave it out when
+sending without the value would be wrong.
+
+**Where it can be called.** In any template rendered for a site where the
+plugin is installed: a distribution's title and body, and a template. Only
+that site's plugins are looked in. A plugin that is switched off or missing
+its settings counts as a failed call. Saving a template that names a
+function no installed plugin has is refused.
+
+**Also written as** `{{ plugin "bitly" "shortenURL" .article.url }}`, which
+is the same call.

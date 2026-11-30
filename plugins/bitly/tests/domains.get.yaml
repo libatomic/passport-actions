@@ -1,0 +1,20 @@
+# Test cases for actions/domains.get.yaml. Dry runs: the call to Bitly is
+# sampled. Never put a real access token here.
+cases:
+  - name: Custom domains follow bit.ly
+    secrets: { access_token: test }
+    samples:
+      actions:
+        http.get: { status: 200, body: { bsds: [go.example.com] } }
+    expect:
+      status: success
+      outputs: { domains: [bit.ly, go.example.com] }
+
+  - name: An account with no custom domain has bit.ly
+    secrets: { access_token: test }
+    samples:
+      actions:
+        http.get: { status: 200, body: { bsds: [] } }
+    expect:
+      status: success
+      outputs: { domains: [bit.ly] }

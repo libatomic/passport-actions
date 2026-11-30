@@ -1,0 +1,15 @@
+version: 1.0.0
+name: Test connection
+description: Checks that Bitly accepts the access token and says whose it is.
+on:
+  - manual: true
+outputs:
+  type: object
+  properties:
+    account: { type: string, title: Bitly login }
+returns:
+  account: "${{ steps.user.outputs.login }}"
+steps:
+  - id: user
+    name: Read the account
+    action: bitly/user.get

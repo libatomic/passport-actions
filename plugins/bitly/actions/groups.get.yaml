@@ -1,0 +1,29 @@
+name: groups.get
+version: 1.0.0
+title: Get groups
+description: Lists the Bitly groups the access token can use.
+outputs:
+  type: object
+  required: [groups]
+  properties:
+    groups:
+      type: array
+      title: Groups
+      items:
+        type: object
+        required: [guid, name]
+        properties:
+          guid: { type: string, title: Group id }
+          name: { type: string, title: Name }
+returns:
+  groups: "${{ map(steps.groups.outputs.body.groups, { {'guid': .guid, 'name': .name} }) }}"
+steps:
+  - id: groups
+    name: Ask Bitly for the groups
+    action: http.get
+    with:
+      url: https://api-ssl.bitly.com/v4/groups
+      headers:
+        Authorization: "Bearer ${{ secrets.access_token }}"
+        Accept: application/json
+      expect_status: [200]
