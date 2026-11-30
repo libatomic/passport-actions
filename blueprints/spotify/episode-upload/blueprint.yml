@@ -264,6 +264,25 @@ definition:
         episode_id: ${{ steps.episode.outputs.id }}
         content_type: ${{ inputs.content_type }}
 
+    # A status the admin saved from an earlier check (say, Spotify rejecting
+    # the previous file) is about a file this upload replaces. Put it back
+    # to pending and drop its failures, so the form stops showing the old
+    # rejection; the next check reports on the new file. Nothing is written
+    # when no status was saved, so a new draft gets no status panel.
+    - id: status
+      action: set-output
+      with:
+        done: true
+      outputs:
+        reset: >-
+          ${{ (steps.load.outputs.distribution.context?.channel_status ?? "") == "" ? ({})
+          : ({"channel_status": "pending",
+          "channel_status_updated_at": now(),
+          "channel_status_checked_at": now(),
+          "channel_failures": [],
+          "channel_checks": [],
+          "channel_status_summary": "A new media file was sent to Spotify. Check status to see how far Spotify has got with it."}) }}
+
     # Record the episode (so publish updates it and delete removes it) and
     # the upload, pending until the form reports it finished. upload_url is
     # returned to the form only; it is never written to the distribution.
@@ -272,7 +291,7 @@ definition:
       with:
         distribution_id: ${{ inputs.distribution_id }}
         context: >-
-          ${{ merge({"spotify_episode_id": steps.episode.outputs.id,
+          ${{ merge(merge({"spotify_episode_id": steps.episode.outputs.id,
           "spotify_show_id": inputs.spotify_show_id,
           "channel_link": "https://open.spotify.com/episode/" + steps.episode.outputs.id,
           "channel_upload": {"id": steps.session.outputs.upload.outputs.body.media_id,
@@ -280,7 +299,7 @@ definition:
           "content_type": inputs.content_type,
           "size": inputs.size ?? "",
           "status": "pending",
-          "requested_at": now()} },
+          "requested_at": now()} }, steps.status.outputs.reset),
           steps.load.outputs.distribution.context) }}
       outputs:
         upload_url: ${{ steps.session.outputs.upload.outputs.body.upload_url }}

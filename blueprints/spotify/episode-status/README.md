@@ -8,8 +8,9 @@ It looks at three things, because the episode's own status can read `success`
 while its media is still processing and nothing can be played:
 
 - the **episode** status (`GET /episodes/{id}/status`),
-- the **media file** last submitted for it, by upload or by URL
-  (`GET /episodes/{id}/latest-media`),
+- the **media file** last uploaded for it
+  (`GET /episodes/{id}/latest-media`; Spotify answers 409 for an episode whose
+  media it fetches from a URL, which has no media status),
 - its **availability**, whether Spotify is serving it
   (`GET /episodes/{id}/availability`).
 
@@ -47,8 +48,8 @@ normalized so the admin never has to know Spotify.
 |---|---|
 | `episode_id` / `episode_uri` | The episode, from the distribution's context |
 | `spotify_status` | Spotify's raw `processing_status` |
-| `status` | Contract status, the worst of the three checks: `removed`, then `failed` (episode or media), then `pending` (episode or media still processing, or not being served); `success` only when nothing is pending |
-| `checks` | `[{label, state, detail, updated_at}]`: *Episode*, *Media file* and *Availability*, each with Spotify's own word as `detail`. The admin shows one chip per check |
+| `status` | Contract status. `removed` or `failed` when the episode says so, or `failed` when the media file was rejected. `success` only when the episode is a `success` **and** its media is: the latest media file is `ready`, or, for an episode whose media Spotify fetches from a URL (a file from the media library, where `latest-media` answers 409), the episode is `live`. Everything else is `pending`, including a media check that did not answer. Availability is shown but does not hold back an uploaded file: an episode dated in the future is ready without being live. While a replacement file is processing, the failed status and failure events left by the file it replaced are left out |
+| `checks` | `[{label, state, detail, updated_at}]`: *Episode*, *Media file* and *Availability*, each with Spotify's own word as `detail` (`success`; `processing` / `ready`; `not available` / `live`). The admin shows one chip per check |
 | `summary` | One sentence saying where things stand, e.g. "Spotify is still processing the media file." |
 | `media_status`, `availability` | Spotify's raw media status and availability state |
 | `status_updated_at` | When Spotify last updated the status |

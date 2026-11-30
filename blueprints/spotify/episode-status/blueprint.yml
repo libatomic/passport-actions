@@ -5,9 +5,10 @@ icon: https://cdn.jsdelivr.net/npm/@mdi/svg@7.4.47/svg/spotify.svg
 # distribution panel runs it for "Check status" on that channel.
 channel: spotify
 description: |
-  Checks the processing status of an episode published by the Spotify
-  channel: whether Spotify has finished transcoding it, and the failure
-  events (upload, validation, transcoding) with their reasons if not.
+  Checks an episode published by the Spotify channel: whether it was
+  published, whether Spotify has finished processing its media file, whether
+  it is live, and the failure events (upload, validation, transcoding) with
+  their reasons if not. It reports success only once the media is ready.
 
   Run manually with a distribution id, or from the distribution's Spotify
   panel in the admin, which runs this workflow and shows the result. The
@@ -91,12 +92,12 @@ definition:
           ({"type": .type, "occurred_at": .occurred_at,
           "messages": .details?.error_message != nil ? [.details.error_message] : (.details?.issues ?? [])})) }}
 
-    # The episode-level status alone is not the whole story: it can read
-    # "success" while the media file is still processing and Spotify serves
-    # nothing. So also ask for the latest media (what was uploaded or
-    # fetched, and how far Spotify has got with it) and the availability
-    # (whether the episode can be played). continue-on-error: without these
-    # the check still reports the episode status.
+    # The episode-level status alone is not the whole story: it reads
+    # "success" as soon as the episode is published, while the media file
+    # may still be processing. So also ask for the latest media (what was
+    # uploaded, and how far Spotify has got with it) and the availability
+    # (whether the episode is being served). continue-on-error: without
+    # these the check still runs, and reports pending.
     - id: media
       continue-on-error: true
       includes: libatomic/passport-actions/recipes/spotify/get-episode-media@spotify
@@ -105,24 +106,45 @@ definition:
         client_secret: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
         episode_id: ${{ outputs.episode_id }}
       outputs:
+        # Spotify answers 409 for an episode whose media it fetches from a
+        # URL (a file from the media library): those have no media status,
+        # and availability is what says the episode is done.
+        media_from_url: ${{ string(steps.media?.outputs?.latest?.outputs?.status ?? "") == "409" }}
         media_status: ${{ steps.media?.outputs?.latest?.outputs?.body?.latest_media?.status ?? "" }}
         media_submitted_at: ${{ steps.media?.outputs?.latest?.outputs?.body?.latest_media?.submitted_at ?? "" }}
-        # "processing" is the only in-progress value seen so far; anything
-        # that isn't plainly a failure or a finished state counts as pending.
+        # Seen from Spotify: "processing", then "ready". Anything that isn't
+        # plainly a failure or "ready" counts as pending.
         media_state: >-
           ${{ let s = lower(steps.media?.outputs?.latest?.outputs?.body?.latest_media?.status ?? "");
           s == "" ? "" : ((len(steps.media?.outputs?.latest?.outputs?.body?.latest_media?.failures ?? []) > 0
           || s contains "fail" || s contains "reject") ? "failed"
-          : (s in ["success", "succeeded", "ready", "available", "complete", "completed", "processed", "live"]
-          ? "success" : "pending")) }}
+          : (s == "ready" ? "success" : "pending")) }}
         media_failures: >-
           ${{ map(steps.media?.outputs?.latest?.outputs?.body?.latest_media?.failures ?? [],
           ({"type": .type ?? "media_failed", "occurred_at": .occurred_at ?? "",
           "messages": .details?.error_message != nil ? [.details.error_message] : (.details?.issues ?? [])})) }}
+        # Seen from Spotify: "not_available", then "live".
         availability: ${{ steps.media?.outputs?.availability?.outputs?.body?.availability?.state ?? "" }}
         availability_state: >-
           ${{ let a = steps.media?.outputs?.availability?.outputs?.body?.availability?.state ?? "";
-          a == "" ? "" : (a == "available" ? "success" : "pending") }}
+          a == "" ? "" : (a == "live" ? "success" : "pending") }}
+
+    # A media file that replaced a rejected one: until Spotify has been
+    # through the new file, the episode still carries the old file's failed
+    # status and failure events. They are about a file that is no longer the
+    # episode's, so while the newer file is processing they are left out.
+    - id: current
+      action: set-output
+      with:
+        done: true
+      outputs:
+        replaced: >-
+          ${{ (outputs.media_state ?? "") == "pending" && (outputs.media_submitted_at ?? "") != ""
+          && (outputs.status_updated_at ?? "") < (outputs.media_submitted_at ?? "") }}
+        current_failures: >-
+          ${{ ((outputs.media_state ?? "") == "pending" && (outputs.media_submitted_at ?? "") != "")
+          ? filter(outputs.episode_failures, (.occurred_at ?? "") >= outputs.media_submitted_at)
+          : outputs.episode_failures }}
 
     # Normalize to the channel-status contract the admin reads from the run
     # outputs (see AUTHORING.md, "Status of what was published"):
@@ -132,9 +154,14 @@ definition:
     #   checks            [{ label, state, detail, updated_at }], one per
     #                     thing that was looked at
     #   summary           one plain sentence
-    # The overall status is the worst of the three: removed, then failed,
-    # then pending while the media is processing or nothing is served; only
-    # an episode Spotify is serving is a success.
+    # The episode's own status says it was published, not that its media is
+    # usable. So the status is a success only when the episode is a success
+    # AND its media is: the latest media file is "ready", or, for an episode
+    # whose media Spotify fetches from a URL, the episode is "live". A
+    # removed or failed episode, or a failed media file, says so; everything
+    # else, including a media check that did not answer, is pending.
+    # Availability is shown as a check but does not hold back an uploaded
+    # file: an episode dated in the future is ready without being live.
     - id: verdict
       action: set-output
       with:
@@ -142,14 +169,16 @@ definition:
       outputs:
         status: >-
           ${{ outputs.episode_state == "removed" ? "removed"
-          : ((outputs.episode_state == "failed" || outputs.media_state == "failed") ? "failed"
-          : ((outputs.episode_state == "pending" || outputs.media_state == "pending"
-          || outputs.availability_state == "pending") ? "pending" : "success")) }}
-        failures: ${{ concat(outputs.episode_failures, outputs.media_failures ?? []) }}
+          : (((outputs.episode_state == "failed" && !(outputs.replaced ?? false))
+          || (outputs.media_state ?? "") == "failed") ? "failed"
+          : ((outputs.episode_state == "success" && ((outputs.media_state ?? "") == "success"
+          || ((outputs.media_from_url ?? false) && (outputs.availability_state ?? "") == "success")))
+          ? "success" : "pending")) }}
+        failures: ${{ concat(outputs.current_failures ?? outputs.episode_failures, outputs.media_failures ?? []) }}
         checks: >-
           ${{ filter([
-          {"label": "Episode", "state": outputs.episode_state, "detail": outputs.spotify_status,
-          "updated_at": outputs.status_updated_at},
+          {"label": "Episode", "state": (outputs.replaced ?? false) ? "pending" : outputs.episode_state,
+          "detail": outputs.spotify_status, "updated_at": outputs.status_updated_at},
           {"label": "Media file", "state": outputs.media_state ?? "", "detail": outputs.media_status ?? "",
           "updated_at": outputs.media_submitted_at ?? ""},
           {"label": "Availability", "state": outputs.availability_state ?? "",
@@ -165,10 +194,11 @@ definition:
           ${{ outputs.status == "removed" ? "The episode has been removed from Spotify."
           : (outputs.status == "failed" ? "Spotify rejected the episode or its media file."
           : (outputs.status == "success" ? ((outputs.availability_state ?? "") == "success"
-          ? "The episode is available on Spotify." : "Spotify has accepted the episode.")
-          : (outputs.media_state == "pending" ? "Spotify is still processing the media file. The episode can't be played until that finishes."
+          ? "The episode is live on Spotify." : "Spotify has processed the media file. The episode is not live yet.")
+          : ((outputs.media_state ?? "") == "pending" ? "Spotify is still processing the media file. The episode can't be played until that finishes."
           : (outputs.episode_state == "pending" ? "Spotify is still processing the episode."
-          : "Spotify has processed the episode but is not serving it yet.")))) }}
+          : ((outputs.media_from_url ?? false) ? "Spotify has the episode but is not serving it yet."
+          : "Spotify has not confirmed the media file yet. Check again shortly."))))) }}
 
     # Persist the result on the distribution (context-only updates are
     # allowed while it is active) so the admin shows the last known state

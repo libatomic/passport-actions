@@ -48,8 +48,12 @@ steps:
   # Response body: episode_uri and latest_media {media_id, content_type,
   # submitted_at, status, failures[]} — the newest media submitted for the
   # episode, by direct upload or by URL. status is "processing" until Spotify
-  # has accepted or rejected the file. A 404 (no media, or no such episode)
-  # is not an error here: the caller reads what is present.
+  # has accepted or rejected the file and "ready" once it has accepted it.
+  # A 404 (no media, or no such episode) is not an error here: the caller
+  # reads what is present. Neither is a 409, Spotify's answer for an episode
+  # whose media it fetches from a URL (a passthrough episode): there is no
+  # media status for those, and availability says what is served. The caller
+  # tells the cases apart by this step's outputs.status (the HTTP code).
   - id: latest
     action: http.get
     with:
@@ -57,12 +61,12 @@ steps:
       headers:
         Authorization: "Bearer ${{ steps.token.outputs.body.access_token }}"
         Api-Version: ${{ inputs.api_version }}
-      expect_status: [200, 404]
+      expect_status: [200, 404, 409]
 
   # Response body: episode_uri and availability {state, served_media_id,
   # served_passthrough_url}. state is "not_available" while Spotify serves
-  # nothing for the episode; served_media_id / served_passthrough_url say
-  # what it serves once it does.
+  # nothing for the episode and "live" once it does; served_media_id /
+  # served_passthrough_url say what it serves.
   - id: availability
     action: http.get
     with:

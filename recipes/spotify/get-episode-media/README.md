@@ -36,8 +36,9 @@ and nothing is being served.
 
 | Path | Description |
 |---|---|
-| `steps.<id>.outputs.latest.outputs.body.latest_media` | `{media_id, content_type, submitted_at, status, failures[]}`; `status` is `processing` until Spotify accepts or rejects the file |
-| `steps.<id>.outputs.availability.outputs.body.availability` | `{state, served_media_id, served_passthrough_url}`; `state` is `not_available` while nothing is served |
+| `steps.<id>.outputs.latest.outputs.body.latest_media` | `{media_id, content_type, submitted_at, status, failures[]}`; `status` is `processing` until Spotify accepts or rejects the file, then `ready` |
+| `steps.<id>.outputs.latest.outputs.status` | The HTTP code: `200`, `404` (no media), or `409` for an episode whose media Spotify fetches from a URL, which has no media status |
+| `steps.<id>.outputs.availability.outputs.body.availability` | `{state, served_media_id, served_passthrough_url}`; `state` is `not_available` while nothing is served, `live` once the episode is |
 
-Both requests accept a 404 without failing the step, so read the bodies with
-`?.`.
+Both requests accept a 404 without failing the step, and `latest-media` also
+accepts the 409, so read the bodies with `?.`.

@@ -19,7 +19,7 @@ The distribution form runs it with `inputs`; it is not meant to be run by hand.
 
 | `action` | When | What it does |
 |---|---|---|
-| `start` (default) | A media file is chosen | Creates the episode as a hidden draft if the distribution has none (`pubdate` 2099-01-01, no entitlements), opens an upload session (recipe [`spotify/create-media-upload`](../../../recipes/spotify/create-media-upload/)), records the episode and `context.channel_upload` (`status: pending`), returns `upload_url` |
+| `start` (default) | A media file is chosen | Creates the episode as a hidden draft if the distribution has none (`pubdate` 2099-01-01, no entitlements), opens an upload session (recipe [`spotify/create-media-upload`](../../../recipes/spotify/create-media-upload/)), records the episode and `context.channel_upload` (`status: pending`), returns `upload_url`. If a status check was saved for the distribution, puts it back to `pending` and clears its failures: they were about the file this one replaces |
 | `finish` | The browser has sent the file | Sets `channel_upload.status` to `uploaded`; Publish is enabled from then on |
 | `discard` | A never-published distribution is about to be deleted | Deletes the draft episode from Spotify and clears the context keys |
 
@@ -51,7 +51,9 @@ package's settings page fills both.
 
 Written to the distribution: `spotify_episode_id`, `spotify_show_id`,
 `channel_link`, and `channel_upload` (`{id, filename, content_type, size,
-status, requested_at, uploaded_at}`). The channel workflow reads
+status, requested_at, uploaded_at}`). A replacement upload also resets the
+status keys the status workflow saved (`channel_status` to `pending`,
+`channel_failures` and `channel_checks` emptied). The channel workflow reads
 `spotify_episode_id` (to update rather than create) and
 `channel_upload.status` (to publish without a Passport asset).
 
