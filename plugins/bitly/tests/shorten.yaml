@@ -1,5 +1,5 @@
-# Test cases for actions/shorten.yaml. Dry runs: the call to Bitly is
-# sampled. Never put a real access token here.
+# Test cases for actions/shorten.yaml. Dry runs: the call to Bitly, inside
+# the action link.create it calls, is sampled. Never put a real access token here.
 cases:
   - name: A long address gets its short link
     settings: { domain: bit.ly }

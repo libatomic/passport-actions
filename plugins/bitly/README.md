@@ -38,6 +38,26 @@ keeps each result for 30 days, so the same address is asked for once, however
 many members a send goes to. Each different address is one link or one QR
 code in the account.
 
+## For other plugins and automations
+
+The work is in ordinary actions, and each function is a thin wrapper over
+one. A step calls the action directly:
+
+| Action | Does | Returns |
+|---|---|---|
+| `bitly/link.create` | Makes a short link for `url` | `link`, `id` |
+| `bitly/qr.create` | Makes a QR code for `url`, with an optional `title` | `qrcode_id` |
+
+```yaml
+- id: short
+  name: Shorten the article's address
+  action: bitly/link.create@^1
+  with:
+    url: "${{ article.uri }}"
+```
+
+Another plugin names Bitly under `requires` to use them (guide 1.6).
+
 ## Things to know
 
 - **`bitly.qrCode` writes the whole image.** The template needs no `img`
@@ -59,7 +79,8 @@ code in the account.
 
 | File | What it does |
 |---|---|
-| `actions/shorten.yaml` | `POST /v4/shorten`. The function `shortenURL` |
+| `actions/link.create.yaml` | `POST /v4/shorten`. Returns the short link and its Bitly id |
+| `actions/shorten.yaml` | `link.create`. The function `shortenURL` |
 | `actions/qr.create.yaml` | `POST /v4/qr-codes`, in the group of the settings or the account's default |
 | `actions/qr.yaml` | `qr.create`, then `GET /v4/qr-codes/{id}/image` as PNG. The function `qrCode` |
 | `automations/qr-code.yaml` | The Create QR Code extension: `qr.create`, then the image saved as `qr-code-<article id>.png` |

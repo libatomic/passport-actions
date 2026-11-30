@@ -280,6 +280,14 @@ steps:
 The action is still an ordinary action: steps call it as before, and it is
 tested as any action is ([10](10-testing-review-release.md)).
 
+**Keep the work in its own action, and make the function a thin wrapper.**
+Put the vendor call in an action named for what it does (`link.create`),
+returning everything a caller might read (`link`, `id`). The function
+(`shorten`, called as `shortenURL`) has one step that calls it and returns
+the one value a template wants. Automations and other plugins then call
+`bitly/link.create` and get the whole result, and what a template gets can
+change without changing what steps rely on.
+
 **What a template gets.** When `returns` is a single expression, its value.
 When `returns` is a map, the map, read with a field:
 `{{ (bitly.qrCode .article.uri).image }}`.

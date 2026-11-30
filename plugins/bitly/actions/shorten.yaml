@@ -1,7 +1,7 @@
 name: shorten
 version: 1.0.0
 title: Shorten a link
-description: Makes a Bitly short link for an address, or returns the one the account already has for it.
+description: Puts a Bitly short link for an address into a template.
 function:
   name: shortenURL
   args: [url]
@@ -20,15 +20,10 @@ inputs:
 outputs:
   type: string
   title: Short link
-returns: "${{ steps.shorten.outputs.body.link }}"
+returns: "${{ steps.link.outputs.link }}"
 steps:
-  - id: shorten
-    name: Ask Bitly for the short link
-    action: http.post
+  - id: link
+    name: Make the short link
+    action: bitly/link.create
     with:
-      url: https://api-ssl.bitly.com/v4/shorten
-      headers:
-        Authorization: "Bearer ${{ secrets.access_token }}"
-        Accept: application/json
-      body: "${{ merge({'long_url': inputs.url, 'domain': settings.domain}, settings.group_guid != nil && settings.group_guid != '' ? {'group_guid': settings.group_guid} : {}) }}"
-      expect_status: [200, 201]
+      url: "${{ inputs.url }}"

@@ -1,0 +1,33 @@
+name: link.create
+version: 1.0.0
+title: Create a short link
+description: Makes a Bitly short link for an address, or returns the one the account already has for it.
+inputs:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+      title: Address
+      description: The long address, with https://.
+      format: uri
+outputs:
+  type: object
+  required: [link]
+  properties:
+    link: { type: string, title: Short link, format: uri }
+    id: { type: string, title: Bitlink id, description: "The link without https://, as Bitly names it: bit.ly/3xYzAbC." }
+returns:
+  link: "${{ steps.shorten.outputs.body.link }}"
+  id: "${{ steps.shorten.outputs.body.id }}"
+steps:
+  - id: shorten
+    name: Ask Bitly for the short link
+    action: http.post
+    with:
+      url: https://api-ssl.bitly.com/v4/shorten
+      headers:
+        Authorization: "Bearer ${{ secrets.access_token }}"
+        Accept: application/json
+      body: "${{ merge({'long_url': inputs.url, 'domain': settings.domain}, settings.group_guid != nil && settings.group_guid != '' ? {'group_guid': settings.group_guid} : {}) }}"
+      expect_status: [200, 201]
