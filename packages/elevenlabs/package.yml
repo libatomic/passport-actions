@@ -17,6 +17,10 @@ description: |
   be read and plays short samples in the voice (the narration workflow's own
   preview).
 
+  A distribution can also use your own audio file instead of a generated
+  one: pick or upload it in the distribution editor (Use an audio file) and
+  it is published as it is, without calling ElevenLabs.
+
   Each distribution can use the default voice or one of the other voices
   you list (a Voice menu on the distribution), and editors can type voice
   tags into the text ([pause] on every model; [whispers], [laughs],

@@ -15,7 +15,7 @@ WordPress player is a later step.
 |---|---|---|
 | `publish` | first **Publish Now** / scheduled publish | Renders the body for the audience, generates the MP3, records it in the distribution's `context` |
 | `republish` | **Publish Now** on an already-published distribution | Same as publish, but if the spoken text, voice and model are unchanged and the MP3 still exists, ElevenLabs isn't called. Otherwise the MP3 is replaced in place: the asset keeps its id |
-| `delete` | **Delete** on the distribution | Deletes the MP3 (a missing MP3 doesn't block the delete) |
+| `delete` | **Delete** on the distribution | Deletes the generated MP3 (a missing MP3 doesn't block the delete). An editor's own audio file is left in the library |
 | `preview` | the admin's narration editor (**Spoken text**, **Listen**) | Returns the text that would be read, or reads a short sample; changes nothing (see Preview) |
 
 After the article is edited, the admin shows the usual *"The article has been
@@ -173,6 +173,32 @@ marks where it goes.
 Turning the cleanup on or off, or changing a rule, changes the text of the
 articles it touches, so their next **Publish Now** regenerates the audio.
 
+### Your own audio file
+
+A narration distribution doesn't have to be read by ElevenLabs. In the
+distribution editor, **Audio → Use an audio file** opens the asset picker:
+choose an audio file already in the library, or upload a new one there. The
+pick is saved on the distribution (`context.audio_asset_id`).
+
+On **Publish Now** the workflow checks the file is still in the library and is
+audio (`audio/*`; otherwise the publish fails with the reason), then makes it
+the narration as it is: `context.asset_id` is the file and `context.source` is
+`asset`. Nothing is rendered or read, ElevenLabs isn't called, and no lead-in
+silence is added. The body, voice, pronunciations and preview aren't used, so
+the editor hides them.
+
+The file is the editor's, not the workflow's:
+
+- it keeps its own public or private setting (a generated MP3 is always
+  private), so check it if the narration is for a restricted audience;
+- a republish or **Delete** never deletes it, and the same file can be used by
+  several distributions;
+- an MP3 generated before the switch is deleted on the publish that replaces
+  it.
+
+**Audio → Read with a voice** switches back: the next **Publish Now** generates
+the audio again (the change hash is cleared while a file is used).
+
 ### Voices
 
 `voice_id` is the default voice, and `voice_name` what the menu calls it.
@@ -292,7 +318,9 @@ after the join.
 
 | Key | Meaning |
 |---|---|
-| `asset_id` | The MP3 asset. The admin plays it under the distribution |
+| `asset_id` | The narration's audio asset: the generated MP3, or the editor's own file. The admin plays it under the distribution |
+| `source` | `generated`, or `asset` when `asset_id` is the editor's own file (never deleted by the workflow) |
+| `audio_asset_id` | The editor's own audio file, set by the admin's **Use an audio file** (empty to read with a voice; see Your own audio file) |
 | `filename` | The MP3's name, chosen at the first publish and kept (see File name) |
 | `text_hash` | sha256 of the text, voice and model; decides whether a republish regenerates |
 | `characters` | Length of the text sent |
