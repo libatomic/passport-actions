@@ -65,7 +65,8 @@ steps:
 
   # Response body: episode_uri and availability {state, served_media_id,
   # served_passthrough_url}. state is "not_available" while Spotify serves
-  # nothing for the episode and "live" once it does; served_media_id /
+  # nothing for the episode, "scheduled" for an episode dated in the future
+  # (Spotify releases it on that date) and "live" once it does; served_media_id /
   # served_passthrough_url say what it serves.
   - id: availability
     action: http.get

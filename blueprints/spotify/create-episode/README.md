@@ -134,6 +134,24 @@ Things to know:
   has no copy, so the republish fails and asks for the file to be uploaded
   again.
 
+## Scheduling
+
+Spotify releases the episode, not Passport. The trigger carries
+`ui: {schedule: channel}`, so choosing a time in the editor does not schedule
+the distribution: it is published to Spotify straight away, with the chosen
+time (saved as `context.channel_release_at`) as the episode's `pubdate`.
+Spotify holds an episode dated in the future back, reports its availability as
+`scheduled`, and releases it at that time. Nothing runs in Passport then.
+
+- **No time chosen:** the episode takes the article's publish date and is
+  released at once.
+- **Moving the release:** change the time and publish again; the republish
+  updates the episode's date.
+- **Replacing the media before the release:** *Replace file* uploads the new
+  file to the same episode (audio at midnight, the video later). No publish
+  is needed, and a publish made while the replacement is still uploading goes
+  through, since the episode has the earlier file.
+
 ## Status after a publish
 
 Spotify fetches and processes the media after the publish call returns, so a
@@ -161,7 +179,7 @@ Field mapping:
 | Spotify field | Comes from |
 |---|---|
 | `title` | `distribution.title` |
-| `pubdate` | `distribution.published_at` |
+| `pubdate` | the release time picked in the editor (`context.channel_release_at`); without one, `distribution.published_at` |
 | `summary` | the rendered template body |
 | media | the file the editor uploaded to Spotify; for a distribution with a Passport media file, `media_file_url` = that asset's public URL |
 | `guid` | `trigger.distribution_id` (create only) |

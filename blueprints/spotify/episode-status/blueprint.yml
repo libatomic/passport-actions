@@ -111,6 +111,10 @@ definition:
         # and availability is what says the episode is done.
         media_from_url: ${{ string(steps.media?.outputs?.latest?.outputs?.status ?? "") == "409" }}
         media_status: ${{ steps.media?.outputs?.latest?.outputs?.body?.latest_media?.status ?? "" }}
+        media_id: ${{ steps.media?.outputs?.latest?.outputs?.body?.latest_media?.media_id ?? "" }}
+        # The media Spotify serves now, which is the earlier file while a
+        # replacement is processing.
+        served_media_id: ${{ steps.media?.outputs?.availability?.outputs?.body?.availability?.served_media_id ?? "" }}
         media_submitted_at: ${{ steps.media?.outputs?.latest?.outputs?.body?.latest_media?.submitted_at ?? "" }}
         # Seen from Spotify: "processing", then "ready". Anything that isn't
         # plainly a failure or "ready" counts as pending.
@@ -123,11 +127,13 @@ definition:
           ${{ map(steps.media?.outputs?.latest?.outputs?.body?.latest_media?.failures ?? [],
           ({"type": .type ?? "media_failed", "occurred_at": .occurred_at ?? "",
           "messages": .details?.error_message != nil ? [.details.error_message] : (.details?.issues ?? [])})) }}
-        # Seen from Spotify: "not_available", then "live".
+        # Seen from Spotify: "not_available", then "scheduled" for an episode
+        # dated in the future (Spotify releases it on that date), or "live".
+        # Scheduled is as good as live: the episode is waiting for its date.
         availability: ${{ steps.media?.outputs?.availability?.outputs?.body?.availability?.state ?? "" }}
         availability_state: >-
           ${{ let a = steps.media?.outputs?.availability?.outputs?.body?.availability?.state ?? "";
-          a == "" ? "" : (a == "live" ? "success" : "pending") }}
+          a == "" ? "" : (a in ["live", "scheduled"] ? "success" : "pending") }}
 
     # A media file that replaced a rejected one: until Spotify has been
     # through the new file, the episode still carries the old file's failed
@@ -157,7 +163,8 @@ definition:
     # The episode's own status says it was published, not that its media is
     # usable. So the status is a success only when the episode is a success
     # AND its media is: the latest media file is "ready", or, for an episode
-    # whose media Spotify fetches from a URL, the episode is "live". A
+    # whose media Spotify fetches from a URL, the episode is "live" or
+    # "scheduled". A
     # removed or failed episode, or a failed media file, says so; everything
     # else, including a media check that did not answer, is pending.
     # Availability is shown as a check but does not hold back an uploaded
@@ -193,9 +200,15 @@ definition:
         summary: >-
           ${{ outputs.status == "removed" ? "The episode has been removed from Spotify."
           : (outputs.status == "failed" ? "Spotify rejected the episode or its media file."
-          : (outputs.status == "success" ? ((outputs.availability_state ?? "") == "success"
-          ? "The episode is live on Spotify." : "Spotify has processed the media file. The episode is not live yet.")
-          : ((outputs.media_state ?? "") == "pending" ? "Spotify is still processing the media file. The episode can't be played until that finishes."
+          : (outputs.status == "success" ? ((outputs.availability ?? "") == "live"
+          ? "The episode is live on Spotify."
+          : ((outputs.availability ?? "") == "scheduled"
+          ? "Spotify has the episode and will release it at its release time."
+          : "Spotify has processed the media file. The episode is not live yet."))
+          : ((outputs.media_state ?? "") == "pending"
+          ? (((outputs.served_media_id ?? "") != "" && (outputs.served_media_id ?? "") != (outputs.media_id ?? ""))
+          ? "Spotify is processing the new media file. Until that finishes the episode keeps the earlier file."
+          : "Spotify is still processing the media file. The episode can't be played until that finishes.")
           : (outputs.episode_state == "pending" ? "Spotify is still processing the episode."
           : ((outputs.media_from_url ?? false) ? "Spotify has the episode but is not serving it yet."
           : "Spotify has not confirmed the media file yet. Check again shortly."))))) }}
