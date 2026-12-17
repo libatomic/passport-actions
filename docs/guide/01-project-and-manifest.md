@@ -50,7 +50,8 @@ Names:
 
 | Thing | Rule | Example |
 |---|---|---|
-| Plugin `id` | lowercase letters, digits and single hyphens, up to 64 characters; unique in the registry; never changes | `campaign-monitor` |
+| Plugin `id` | lowercase letters, digits and single hyphens, up to 64 characters. The plugin's short name: what it goes by in references and, unless the name is taken, on a site. It does not have to be unique ([1.2](#who-a-plugin-is-uuid-and-id)) | `campaign-monitor` |
+| Plugin `uuid` | a UUID, written once when the project is created; never changes. It is who the plugin is | `0193b2c4-7a10-7c3e-9f41-5d2a8e6b1c07` |
 | Automation key, channel name | same rule as an id | `new-subscriber`, `facebook-post` |
 | Action and schema name | lowercase letters, digits, hyphens, underscores and dots | `subscriber.add`, `user.email.opt_in` |
 | Template | the file name, same rule as an id; what defaults refer to (its `name:` is only the label) | `post`, `show-notes` |
@@ -60,6 +61,7 @@ Names:
 
 ```yaml
 format: 2
+uuid: 0193b2c4-7a10-7c3e-9f41-5d2a8e6b1c07
 id: campaign-monitor
 name: Campaign Monitor
 description: Keep a Campaign Monitor list in step with your Passport subscribers.
@@ -86,7 +88,8 @@ test: ping
 | Key | Required | Meaning |
 |---|---|---|
 | `format` | yes | `2`. A `plugin.yaml` that does not say so is refused |
-| `id` | yes | The plugin's id |
+| `uuid` | yes | Who the plugin is ([below](#who-a-plugin-is-uuid-and-id)). Passport Studio writes it when the project is created. Never change it |
+| `id` | yes | The plugin's short name |
 | `name` | yes | Shown in the registry and the admin |
 | `description` | yes | One or two sentences: what the publisher gets |
 | `icon` | no | A file in `assets/`, or an https URL to an SVG or PNG |
@@ -98,10 +101,52 @@ test: ping
 | `allowed_hosts` | when it calls out | The hosts `http.*` may reach: a host name, or `*.example.com` (every subdomain, but not `example.com` itself). No IP addresses. Nothing else is reachable, whatever the site's own allowlist says. A host a listed one redirects to must be listed too ([below](#where-http-may-connect)) |
 | `settings` | no | The plugin's shared settings, a [form schema](02-field-schema.md) |
 | `test` | no | Key of an automation with a manual trigger and no inputs that proves the settings work. The admin runs it for "Test connection" |
-| `namespace` | when it has functions | What a template calls the plugin's functions under, as in `{{ bitly.shortenURL .article.uri }}` ([4.6](04-actions.md#46-template-functions)). A lower-case letter, then letters and digits (`bitly`, `campaignMonitor`), up to 32. Not the name of a function templates already have. One plugin's on a site: a second plugin with the same namespace is not installed |
+| `namespace` | when it has functions | What a template calls the plugin's functions under, as in `{{ bitly.shortenURL .article.uri }}` ([4.6](04-actions.md#46-template-functions)). A lower-case letter, then letters and digits (`bitly`, `campaignMonitor`), up to 32. Not the name of a function templates already have. One plugin's on a site: when a second plugin with the same namespace is installed, it is given another (`bitly2`), as its name is ([below](#who-a-plugin-is-uuid-and-id)) |
 
-Never write these; the registry assigns them at release and a hand-written
-value is rejected: `uuid`, `version`.
+Never write `version`; the registry assigns it at release and a
+hand-written value is rejected.
+
+### Who a plugin is: `uuid` and `id`
+
+Two keys name a plugin, and they do different jobs.
+
+**`uuid` is who the plugin is.** Passport Studio writes one when it creates
+the project (a version 7 UUID), and it stays with the plugin for good:
+through every release, a change of `id` or `name`, a move to another
+registry. Everything that has to tell one plugin from another goes by it: a
+registry, a site deciding whether a plugin is already installed or which
+one an upgrade is for, and another plugin that depends on this one
+([1.6](#16-depending-on-another-plugin)). Nobody has to agree on it or
+reserve it, so two people who have never heard of each other cannot
+collide.
+
+- Do not copy it into another plugin. A project made by copying one gets a
+  new `uuid`, unless it is the same plugin carried on.
+- A plugin with no `uuid` is refused by the check, with the line to add.
+  `passport-plugin uuid` prints a new one.
+- A registry refuses a release whose `uuid` another of its plugins has, and
+  one whose `uuid` differs from the plugin's last release.
+
+**`id` is its short name**: readable, and what people type. It is the
+prefix of the plugin's own references (`campaign-monitor/subscriber.add`),
+the name other plugins call it by unless they choose another, and the name
+it goes by on a site unless that is taken. It is not unique in the world,
+and nothing breaks when two plugins share one. The Passport registry still
+keeps one plugin per `id`, since the `id` is its folder there.
+
+**On a site** an installed plugin goes by one name, which is where its
+settings and secrets are kept and what its page, its API routes and its
+templates are named by. That name is the plugin's `id` when no other
+plugin on the site has it. When one does, the site takes the next free
+name by adding a number: `spotify-2`, then `spotify-3`. The publisher may
+type another name at install. It is fixed once the plugin is installed;
+uninstall and install again to change it. A template namespace is settled
+the same way (`bitly`, then `bitly2`), and the publisher is shown the name
+their templates will use.
+
+Nothing in a plugin's files depends on the name a site gives it. Its own
+references keep the `id` it was written with, and a run reads `settings`
+and `secrets` without naming the plugin at all.
 
 ### Where `http.*` may connect
 
@@ -215,7 +260,9 @@ Any definition may say what it needs. `plugin.yaml` must.
 ```yaml
 requires:
   passport: "^2.3.0"        # the server version
-  acme-api: "^1.2.0"        # another plugin, see 1.6
+  acme-api:                 # another plugin, see 1.6
+    uuid: 0193b2c5-11d0-7b6a-8c02-4e9f3a7d5b21
+    version: "^1.2.0"
 ```
 
 | Range | Matches |
@@ -232,7 +279,9 @@ a comma. And below 1.0 the caret still holds only the major: `^0.2.3` admits
 
 The server's version is `passport`. The 2.3-format name for it, `atomic`,
 is not accepted in a v2 manifest. `passport` and `atomic` cannot be used as
-plugin ids, and a plugin cannot require itself.
+plugin ids or as the name of a required plugin, and a plugin cannot require
+itself, by its `uuid` or under its own `id`. Only `plugin.yaml` names other
+plugins; a definition's own `requires` holds `passport` alone.
 
 A plugin's effective requirement is everything its files require together.
 If an action needs a function that arrived in 2.4.0, put
@@ -253,8 +302,31 @@ A plugin may use another plugin's actions and schemas.
 # plugin.yaml
 requires:
   passport: "^2.3.0"
-  acme-api: "^1.2.0"
+  acme-api:
+    uuid: 0193b2c5-11d0-7b6a-8c02-4e9f3a7d5b21
+    version: "^1.2.0"
 ```
+
+The `uuid` says which plugin; `version` says which of its releases. The key,
+`acme-api` here, is **the name this plugin calls it by**: every reference to
+it starts with that name. Use the other plugin's own `id` unless you have a
+reason not to, and Passport Studio does that for you when you add a
+dependency from the registry. A reason not to: two plugins you depend on
+have the same `id`, or one has yours. Then give one of them another name:
+
+```yaml
+requires:
+  passport: "^2.3.0"
+  spotify:                                        # Spotify's own plugin
+    uuid: 0193b2c6-02aa-7e15-b7d3-91c4f0a86e52
+    version: "^1"
+  spotify-charts:                                 # somebody else's, also called spotify
+    uuid: 0193b2c6-9f31-7a48-a6c9-3b7e12d4f805
+    version: "^2.1.0"
+```
+
+The name follows the rule for an `id`. It is yours alone: it changes
+nothing in the other plugin and nothing a publisher sees.
 
 ```yaml
 # automations/sync.yaml
@@ -273,10 +345,16 @@ self-contained: the site installs one package, its content hash covers
 everything in it, and a later release of `acme-api` changes nothing until
 this plugin is released again.
 
-The copies live in the package under `_deps/<plugin>/actions/` and
-`_deps/<plugin>/schemas/`. References to them keep their written form,
-`<plugin>/<name>@<x.y.z>`, and resolve to the copy. A dependency's own
-dependencies are copied the same way.
+The copies live in the package under `_deps/<name>/actions/` and
+`_deps/<name>/schemas/`, `<name>` being the name you call the plugin by.
+References to them keep their written form, `<name>/<name of the
+action>@<x.y.z>`, and resolve to the copy. A dependency's own dependencies
+are copied the same way. The build tells plugins apart by `uuid`, so it
+does not matter what a dependency called the plugins it used: a copied
+file's references are rewritten to the names this package has for them,
+and a plugin you did not name yourself is copied under its own `id`, with
+a number added if that name is already another plugin's in this package.
+`_build.json` records the `uuid` and version behind every name.
 
 What follows from that:
 
@@ -294,7 +372,9 @@ What follows from that:
   channels cannot.
 - Dependencies may have dependencies, to a depth of 8. A cycle is an error,
   and so is a build that would need two versions of one plugin, or a
-  dependency that leads back to the plugin being built.
+  dependency that leads back to the plugin being built. All three are told
+  by `uuid`.
+- Listing one plugin under two names is an error.
 - A plugin in `requires` that nothing uses is a warning, and is not copied.
 - The effective server requirement includes what the copied actions require.
 
@@ -311,9 +391,10 @@ A plugin reaches a site in one of three ways:
 The community registry is specified here so plugins are written for it
 from the start; it is not built yet. The two registries share this
 format, this guide and the same checks: a plugin that passes in one passes
-in the other. A plugin's `id` is unique within its registry; the community
-registry's ids are shown with the registry's name so the two never collide
-on a site.
+in the other. A plugin is the same plugin in both, and on any site, by its
+`uuid`; two plugins that share an `id` are told apart by it, and a site
+gives the second one installed another name
+([1.2](#who-a-plugin-is-uuid-and-id)).
 
 **Directly on an instance.** Passport Studio can install a plugin on an
 instance without a registry:

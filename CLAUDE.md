@@ -24,8 +24,13 @@ syntax into this branch.
 ## Rules
 
 - Work only inside `plugins/<id>/` of the plugin you were asked about.
-- **Never write `releases/` or `index.json`**, and never write `uuid` or
-  `version` in a `plugin.yaml`. The back office writes those at release.
+- **Never write `releases/` or `index.json`**, and never write `version` in
+  a `plugin.yaml`. The back office writes those at release.
+- Every `plugin.yaml` has a `uuid`, written once when the project is made
+  (`passport-plugin uuid` prints one). Never change one, and never copy one
+  from another plugin. Another plugin is required by its `uuid`, under a
+  name of your choosing: `requires: { acme-api: { uuid: …, version: "^1" } }`
+  (guide 1.6).
 - Do not commit or push. Work reaches the registry by being pushed for
   review from Passport Studio.
 - Every file is YAML with the extension `.yaml`. Unknown keys are errors.
