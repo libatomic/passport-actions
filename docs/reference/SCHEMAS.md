@@ -145,11 +145,11 @@ Version 1.0.0, referred to as `passport/schemas/channel.publish.member.result@^1
 
 What a channel's publish flow returns for a distribution published once. Passport keeps it with the distribution and hands it to every later flow as published.
 
-Version 1.0.0, referred to as `passport/schemas/channel.publish.result@^1`.
+Version 1.1.0, referred to as `passport/schemas/channel.publish.result@^1`.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `status` |  | yes | published: it is live. pending: the destination accepted it and it is not live yet; Passport asks the status flow later. A failure is not a status: fail the run. |
+| `status` |  | yes | published: it is live. pending: the destination accepted it and it is not live yet; Passport asks the status flow later. failed: the destination refused it; the distribution is marked failed with the note, which is then required, and the result is kept, so the next publish finds what was made there. A channel that could not ask fails the run. |
 | `id` | string | no | The thing's id at the destination. Later flows read it as published.id. |
 | `url` | string (`uri`) | no | Where a person can see it. The admin shows it as the link on the distribution. |
 | `data` | object | no | Anything the channel needs later, handed back as published.data. Up to 64 KB as JSON; never a secret, never binary. |
@@ -173,11 +173,11 @@ Version 1.0.0, referred to as `passport/schemas/channel.status.result@^1`.
 
 What a channel's update flow returns. The keys are those of a publish; an id, url or data left out stays as Passport has it. It is handed to every later flow as published.
 
-Version 1.0.0, referred to as `passport/schemas/channel.update.result@^1`.
+Version 1.1.0, referred to as `passport/schemas/channel.update.result@^1`.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `status` |  | yes | published: it is live. pending: the destination accepted it and it is not live yet; Passport asks the status flow later. A failure is not a status: fail the run. |
+| `status` |  | yes | published: it is live. pending: the destination accepted it and it is not live yet; Passport asks the status flow later. failed: the destination refused it; the distribution is marked failed with the note, which is then required, and the result is kept, so the next publish finds what was made there. A channel that could not ask fails the run. |
 | `id` | string | no | The thing's id at the destination. Later flows read it as published.id. |
 | `url` | string (`uri`) | no | Where a person can see it. The admin shows it as the link on the distribution. |
 | `data` | object | no | Anything the channel needs later, handed back as published.data. Up to 64 KB as JSON; never a secret, never binary. |

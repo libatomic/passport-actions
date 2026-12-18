@@ -125,7 +125,8 @@ collide.
 - A plugin with no `uuid` is refused by the check, with the line to add.
   `passport-plugin uuid` prints a new one.
 - A registry refuses a release whose `uuid` another of its plugins has, and
-  one whose `uuid` differs from the plugin's last release.
+  one whose `uuid` differs from the plugin's last release. A release
+  changes nothing about it: the registry writes only `version`.
 
 **`id` is its short name**: readable, and what people type. It is the
 prefix of the plugin's own references (`campaign-monitor/subscriber.add`),
@@ -352,8 +353,9 @@ action>@<x.y.z>`, and resolve to the copy. A dependency's own dependencies
 are copied the same way. The build tells plugins apart by `uuid`, so it
 does not matter what a dependency called the plugins it used: a copied
 file's references are rewritten to the names this package has for them,
-and a plugin you did not name yourself is copied under its own `id`, with
-a number added if that name is already another plugin's in this package.
+and a plugin you did not name yourself (one a dependency uses) is copied
+under the name it came with, with a number added if that name is already
+another plugin's in this package (`lib-2`).
 `_build.json` records the `uuid` and version behind every name.
 
 What follows from that:

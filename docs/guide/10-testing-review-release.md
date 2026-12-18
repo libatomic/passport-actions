@@ -22,6 +22,7 @@ server uses, so what it accepts is what the server accepts.
 | `passport-plugin run <folder> --automation <key> [--case <name>]` | Dry-runs an automation with a test case; for an extension, one flow of it: the one the case names in `trigger.action`, `run` when it names none. With dependencies, give `--registry` as for `build` |
 | `passport-plugin run <folder> --channel <name> [--case <name>]` | Dry-runs one flow of a channel: the one the case names in `trigger.action` |
 | `passport-plugin run <folder> --action <name> [--case <name>]` | Dry-runs one plugin action |
+| `passport-plugin uuid` | Prints a new `uuid` for a new plugin's `plugin.yaml` ([1.2](01-project-and-manifest.md#who-a-plugin-is-uuid-and-id)). Passport Studio writes one for a project it creates |
 | `passport-plugin info` | The server version the tool was built from |
 | `passport-plugin reference [--functions] [--format json\|markdown --out <folder>]` | Everything a plugin may use, read from the engine the tool was built from: actions with inputs, outputs and effect, functions, events, schemas, formats and limits. JSON by default; `--format markdown` writes reference pages |
 | `passport-plugin reference --update <file> [--check]` | Rewrites the generated tables of a guide or reference page in place (what is between its `reference:begin` and `reference:end` comments). `--check` changes nothing and exits 1 when a table is out of date |
